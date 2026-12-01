@@ -52,6 +52,21 @@ await cp("src/index.html", "dist/index.html");
 await cp("src/env.js", "dist/env.js");
 await cp(`${excalidraw}/dist/prod/fonts`, "dist/fonts", { recursive: true });
 
+// Excalidraw ships its fonts without their licenses; OFL and GPL require the
+// text to travel with the font. licenses/ holds one folder per font folder,
+// and a font folder without one fails the build, so that a new font from an
+// Excalidraw update is noticed. The Assistant files esbuild puts beside the
+// script are the same font as fonts/Assistant.
+await cp("licenses", "dist/fonts", { recursive: true });
+const fontDirs = await readdir(`${excalidraw}/dist/prod/fonts`);
+for (const name of fontDirs) {
+  const files = await readdir(`dist/fonts/${name}`);
+  if (!files.some((f) => /^(OFL|LICENSE|License)/.test(f))) throw new Error(`dist/fonts/${name} has no license`);
+}
+for (const name of await readdir("licenses")) {
+  if (name !== "README.md" && !fontDirs.includes(name)) throw new Error(`licenses/${name} names no font of Excalidraw ${version}`);
+}
+
 if (replaced !== 1) throw new Error(`expected one CDN address in Excalidraw, found ${replaced}`);
 for (const name of await readdir("dist")) {
   if (!/\.(js|css)$/.test(name)) continue;

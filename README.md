@@ -55,7 +55,9 @@ never opened as an empty drawing.
     corepack pnpm build
 
 The result is `dist/`: `index.html`, scripts, a style sheet and
-Excalidraw's fonts. Any web server can hand it out. The page carries its
+Excalidraw's fonts with their licenses, which Excalidraw leaves out and
+`licenses/` supplies (see `licenses/README.md`). A font folder without a
+license fails the build. Any web server can hand it out. The page carries its
 own Content-Security-Policy (nothing but its own origin), and the build
 fails if Excalidraw's CDN address is still in it.
 
