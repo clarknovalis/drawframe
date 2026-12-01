@@ -58,6 +58,18 @@ await cp(`${excalidraw}/dist/prod/fonts`, "dist/fonts", { recursive: true });
 // Excalidraw update is noticed. The Assistant files esbuild puts beside the
 // script are the same font as fonts/Assistant.
 await cp("licenses", "dist/fonts", { recursive: true });
+
+// Excalidraw's Liberation Sans is release 1.05, under the GPL. fonts/ holds
+// release 2.1.5 under the OFL, same metrics, at the path Excalidraw loads;
+// it replaces the GPL file, which must not reach dist/.
+for (const dir of await readdir("fonts")) {
+  for (const file of await readdir(`fonts/${dir}`)) {
+    const path = `${dir}/${file}`;
+    if (!(await readdir(`${excalidraw}/dist/prod/fonts/${dir}`)).includes(file)) throw new Error(`Excalidraw ${version} has no fonts/${path} to replace`);
+    await cp(`fonts/${path}`, `dist/fonts/${path}`);
+    if (!(await readFile(`dist/fonts/${path}`)).equals(await readFile(`fonts/${path}`))) throw new Error(`dist/fonts/${path} was not replaced`);
+  }
+}
 const fontDirs = await readdir(`${excalidraw}/dist/prod/fonts`);
 for (const name of fontDirs) {
   const files = await readdir(`dist/fonts/${name}`);
