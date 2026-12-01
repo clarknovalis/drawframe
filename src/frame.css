@@ -1,0 +1,53 @@
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+.frame-wait {
+  display: grid;
+  height: 100%;
+  place-items: center;
+  font: 14px system-ui, sans-serif;
+  color: #666;
+}
+
+.frame-actions {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  font: 13px system-ui, sans-serif;
+}
+
+.frame-actions button {
+  height: 2.25rem;
+  padding: 0 0.9rem;
+  border: 1px solid #b8b8c4;
+  border-radius: 0.5rem;
+  background: #fff;
+  color: #1b1b1f;
+  font: inherit;
+  cursor: pointer;
+}
+
+.frame-actions button.primary {
+  border-color: #4a47b1;
+  background: #4a47b1;
+  color: #fff;
+}
+
+.frame-actions button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.frame-actions .note {
+  color: #a33;
+}
+
+/* No library of shapes: the editor keeps nothing, and the library's own
+   links lead out to excalidraw.com. */
+.excalidraw .default-sidebar-trigger {
+  display: none;
+}

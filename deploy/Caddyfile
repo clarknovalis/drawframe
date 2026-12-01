@@ -1,0 +1,14 @@
+{
+	admin off
+	auto_https off
+}
+
+:8493 {
+	root * /srv
+	encode zstd gzip
+	header X-Content-Type-Options nosniff
+	# The fonts change only with Excalidraw's version.
+	@fonts path /fonts/*
+	header @fonts Cache-Control "public, max-age=604800"
+	file_server
+}

@@ -1,0 +1,26 @@
+# drawframe in /srv/drawframe: the static files of dist/ behind a file
+# server, nothing else. It listens on localhost; a reverse proxy in front
+# gives it a name and TLS. Any Caddy image will do (DRAWFRAME_IMAGE).
+name: drawframe
+
+services:
+  drawframe:
+    image: ${DRAWFRAME_IMAGE:-caddy:2}
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    # The binary carries this as a file capability and does not start
+    # without it, though the port here is a high one.
+    cap_add: [NET_BIND_SERVICE]
+    user: "65534:65534"
+    command: caddy run --config /etc/caddy/Caddyfile --adapter caddyfile
+    environment:
+      XDG_CONFIG_HOME: /tmp
+      XDG_DATA_HOME: /tmp
+    tmpfs:
+      - /tmp
+    volumes:
+      - ./dist:/srv:ro
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+    ports:
+      - "${DRAWFRAME_BIND:-127.0.0.1}:${DRAWFRAME_PORT:-8493}:8493"

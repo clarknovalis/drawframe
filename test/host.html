@@ -1,0 +1,38 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>host</title>
+<link rel="icon" href="data:," />
+<style>
+  html, body { margin: 0; height: 100%; }
+  iframe { border: 0; width: 100%; height: 100%; display: block; }
+</style>
+<script>
+  // A host as the README asks for one: the frame of another origin, in
+  // its sandbox, and every message it sends kept.
+  const editor = new URLSearchParams(location.search).get("editor");
+  const origin = new URL(editor).origin;
+  window.log = [];
+  window.refused = [];
+  let frame = null;
+  window.open_frame = (sandbox) => {
+    frame?.remove();
+    window.log = [];
+    frame = document.createElement("iframe");
+    if (sandbox !== "none") frame.setAttribute("sandbox", sandbox);
+    frame.allow = "clipboard-read; clipboard-write";
+    frame.src = editor;
+    document.body.append(frame);
+  };
+  window.say = (type, body = {}) =>
+    frame.contentWindow.postMessage({ frame: "draw", version: 1, type, ...body }, origin);
+  window.addEventListener("message", (event) => {
+    if (event.source !== frame?.contentWindow || event.origin !== origin) {
+      window.refused.push(event.origin);
+      return;
+    }
+    if (event.data?.frame !== "draw") return;
+    window.log.push(event.data);
+    // Keys belong to the drawing once it is on screen.
+    if (event.data.type === "loaded" && event.data.ok) frame.focus();
+  });
+</script>

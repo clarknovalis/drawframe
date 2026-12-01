@@ -1,0 +1,59 @@
+// Builds the editor into dist/: one page, its script and style, and
+// Excalidraw's fonts beside them. Static files, nothing else.
+
+import { cp, mkdir, readdir, readFile, rm } from "node:fs/promises";
+import { build } from "esbuild";
+
+const excalidraw = "node_modules/@excalidraw/excalidraw";
+const version = JSON.parse(await readFile(`${excalidraw}/package.json`, "utf8")).version;
+const own = JSON.parse(await readFile("package.json", "utf8")).version;
+
+await rm("dist", { recursive: true, force: true });
+await mkdir("dist", { recursive: true });
+
+// Excalidraw names a CDN (esm.sh) as the second source of every font. The
+// page's policy would refuse it, at the price of an error in the console
+// for each of some hundred font faces; here the second source becomes the
+// page's own origin, so that no address outside is in the build at all.
+let replaced = 0;
+const noCdn = {
+  name: "no-cdn",
+  setup(build) {
+    build.onLoad({ filter: /@excalidraw[\\/]excalidraw[\\/]dist[\\/]prod[\\/].*\.js$/ }, async (args) => {
+      const source = await readFile(args.path, "utf8");
+      const parts = source.split("`https://esm.sh/");
+      replaced += parts.length - 1;
+      return { contents: parts.join("`${location.origin}/"), loader: "js" };
+    });
+  },
+};
+
+await build({
+  entryPoints: { main: "src/main.jsx" },
+  outdir: "dist",
+  bundle: true,
+  format: "esm",
+  splitting: true,
+  minify: true,
+  target: "es2022",
+  jsx: "automatic",
+  conditions: ["production"],
+  define: {
+    "process.env.NODE_ENV": '"production"',
+    "import.meta.env": '{"PROD":true,"DEV":false,"MODE":"production"}',
+    BUILD: JSON.stringify(`drawframe ${own}, excalidraw ${version}`),
+  },
+  loader: { ".woff2": "file" },
+  plugins: [noCdn],
+  logLevel: "info",
+});
+
+await cp("src/index.html", "dist/index.html");
+await cp("src/env.js", "dist/env.js");
+await cp(`${excalidraw}/dist/prod/fonts`, "dist/fonts", { recursive: true });
+
+if (replaced !== 1) throw new Error(`expected one CDN address in Excalidraw, found ${replaced}`);
+for (const name of await readdir("dist")) {
+  if (!/\.(js|css)$/.test(name)) continue;
+  if ((await readFile(`dist/${name}`, "utf8")).includes("esm.sh")) throw new Error(`dist/${name} names esm.sh`);
+}
