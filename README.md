@@ -22,6 +22,55 @@ serif, and puts its labels both as HTML (browsers) and as SVG text
 It knows nothing of the application that opens it. Whatever speaks the
 protocol below can be its host.
 
+## At a glance
+
+- Two editors behind one protocol: Excalidraw (`/`) and draw.io
+  (`/drawio/`), each in a frame of the host's page.
+- One file per drawing, an SVG that is picture and source at once.
+- The editor keeps nothing: no storage, no sign-in, no server of its
+  own. The host reads and writes the file.
+- Save by button or Ctrl+S, with the host's answer shown: saving, not
+  saved, saved beside a newer version.
+- Leaving with unsaved work asks first.
+- English or German, light or dark, as the host says; the file is the
+  same either way.
+- A file that is no drawing is refused with a reason, never opened
+  empty.
+- Nothing is fetched from outside the editor's own origin: fonts,
+  scripts and draw.io are all in `dist/`, under a policy that forbids
+  the rest.
+- A command that is a host for one file on this machine
+  (`drawframe edit`), for use without an application around it.
+- Static files, a container that serves them, and a script that builds,
+  tests and rolls them out.
+
+## In the editor
+
+Opened without a host, in a tab of its own, either page shows "Waiting
+for the drawing …" (or "… the diagram …") and stays there: it has nobody to get a drawing from.
+
+**Excalidraw.** At the top right are *Save* and *Close*. *Save* is grey
+while nothing has changed since the last save the host kept; Ctrl+S (or
+Cmd+S) saves too. While the host has not answered, the button reads
+"Saving …". Beside the buttons a note appears when the host answers that
+it did not keep the file ("Not saved") or kept it beside a newer version
+("Saved beside a newer version"). *Close* on unsaved work turns the two
+buttons into "Discard changes" and "Keep drawing".
+
+The canvas is white and stays white, and the view starts at the drawing.
+Excalidraw's own ways around the host are taken out of its menu: open
+and save to a file, export, the theme switch and the background colour.
+"Reset the canvas" and "Help" remain. Images pasted or dropped into a
+sketch are stored inside the file.
+
+**draw.io.** The interface is draw.io's own, in its embed mode: its
+save and exit, Ctrl+S, its shape libraries in the sidebar. The
+diagram counts as modified until the host has answered that it kept the
+file, not from the moment the save is sent. "Not saved" and "Saved
+beside a newer version" appear in draw.io's status line. Leaving with
+unsaved changes is asked by draw.io itself. If draw.io has not opened the diagram
+within 60 seconds, the page answers `loaded { ok: false }`.
+
 ## The protocol, version 1
 
 Every message is `{ frame: "draw", version: 1, type, … }`, sent with
@@ -37,9 +86,18 @@ Every message is `{ frame: "draw", version: 1, type, … }`, sent with
 | editor | `close` | `dirty` | the user wants out; `dirty` after "discard" |
 | host | `close` | | the host wants it closed; the editor asks if there is unsaved work, then answers `close` |
 
-`theme` is `light` or `dark`, `language` is `en` or `de`. Neither changes
-the file. `kind` is `sketch` or `diagram`: a host can check that the page
-it opened is the one it meant.
+`theme` is `light` or `dark`, `language` is `en` or `de`; anything else
+counts as `light` and `en`. Neither changes the file. `kind` is `sketch`
+or `diagram`: a host can check that the page it opened is the one it
+meant. `versions` lists the protocol versions the page speaks and
+`build` names it, such as `drawframe 0.1.0, excalidraw 0.18.0`. A
+`load` of another version is answered with `loaded { ok: false }`.
+
+`conflict` in `saved` says that the host kept the file, but beside a
+version newer than the one it had loaded; the editor shows that and
+counts the drawing as saved. One frame is for one drawing: the draw.io
+page takes only its first `load`, so for another file a host opens a
+new frame.
 
 What a host has to do:
 
@@ -148,7 +206,12 @@ file from the disk, with either editor.
 port 8493, and `deploy/rollout.sh <user@host>`, which builds, runs the
 test and copies the result to `/srv/drawframe` there. A `.env` beside
 the Compose file sets `DRAWFRAME_BIND` (default `127.0.0.1`),
-`DRAWFRAME_PORT` and `DRAWFRAME_IMAGE` (default `caddy:2`).
+`DRAWFRAME_PORT` and `DRAWFRAME_IMAGE` (default `caddy:2`). The
+container runs as `nobody`, on a read-only file system, without
+capabilities but the one Caddy's binary asks for, and sees `dist/` read
+only. It speaks plain HTTP: a reverse proxy in front gives it a name and
+TLS. Answers are compressed (zstd, gzip), and the fonts may be cached
+for a week.
 
 Give the editor an address of its own, apart from the host's: the frame
 is only shut off from the host's page when their origins differ.
