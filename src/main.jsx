@@ -111,7 +111,7 @@ function Frame() {
         close();
       }
     });
-    send("ready", { versions: [VERSION], build: BUILD });
+    send("ready", { versions: [VERSION], build: BUILD, kind: "sketch" });
   }, [close]);
 
   useEffect(() => {

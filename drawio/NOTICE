@@ -1,0 +1,12 @@
+drawframe serves, under drawio/app/, the web application of draw.io
+(diagrams.net), copyright JGraph Ltd, licensed under the Apache License,
+Version 2.0 (see LICENSE beside this file).
+
+The files are those of the release asset draw.war of draw.io, at the
+version and with the checksum named in drawio/pin.json of drawframe's
+repository (github.com/jgraph/drawio/releases). The build leaves out
+WEB-INF and META-INF (the servlets, which the embed mode does not use),
+and the service worker with its source maps; no other file is changed.
+
+The folders templates/, stencils/, shapes/ and img/ carry licence files
+of their own, kept as draw.io ships them.

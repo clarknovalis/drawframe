@@ -1,12 +1,17 @@
-// Builds the editor into dist/: one page, its script and style, and
-// Excalidraw's fonts beside them. Static files, nothing else.
+// Builds the editors into dist/: the Excalidraw page with its script,
+// style and fonts, and under drawio/ the page that puts draw.io behind the
+// same protocol, with a pinned copy of draw.io beside it. Static files,
+// nothing else.
 
-import { cp, mkdir, readdir, readFile, rm } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import { execFileSync } from "node:child_process";
+import { access, cp, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { build } from "esbuild";
 
 const excalidraw = "node_modules/@excalidraw/excalidraw";
 const version = JSON.parse(await readFile(`${excalidraw}/package.json`, "utf8")).version;
 const own = JSON.parse(await readFile("package.json", "utf8")).version;
+const drawio = JSON.parse(await readFile("drawio/pin.json", "utf8"));
 
 await rm("dist", { recursive: true, force: true });
 await mkdir("dist", { recursive: true });
@@ -29,7 +34,7 @@ const noCdn = {
 };
 
 await build({
-  entryPoints: { main: "src/main.jsx" },
+  entryPoints: { main: "src/main.jsx", "drawio/adapter": "src/drawio/adapter.js" },
   outdir: "dist",
   bundle: true,
   format: "esm",
@@ -42,6 +47,7 @@ await build({
     "process.env.NODE_ENV": '"production"',
     "import.meta.env": '{"PROD":true,"DEV":false,"MODE":"production"}',
     BUILD: JSON.stringify(`drawframe ${own}, excalidraw ${version}`),
+    DRAWIO_BUILD: JSON.stringify(`drawframe ${own}, draw.io ${drawio.version}`),
   },
   loader: { ".woff2": "file" },
   plugins: [noCdn],
@@ -49,6 +55,7 @@ await build({
 });
 
 await cp("src/index.html", "dist/index.html");
+await cp("src/drawio/index.html", "dist/drawio/index.html");
 await cp("src/env.js", "dist/env.js");
 await cp(`${excalidraw}/dist/prod/fonts`, "dist/fonts", { recursive: true });
 
@@ -84,3 +91,24 @@ for (const name of await readdir("dist")) {
   if (!/\.(js|css)$/.test(name)) continue;
   if ((await readFile(`dist/${name}`, "utf8")).includes("esm.sh")) throw new Error(`dist/${name} names esm.sh`);
 }
+
+// draw.io: the release asset draw.war at the version drawio/pin.json names,
+// fetched once into vendor/ and checked against its sha256. Its web app is
+// static; the servlets in WEB-INF are sign-ins and services the embed mode
+// does not use. The service worker (with its source maps) would cache the
+// app in the browser beside the server's own caching.
+const war = `vendor/draw-${drawio.version}.war`;
+if (!(await access(war).then(() => true, () => false))) {
+  console.log(`fetching ${drawio.url}`);
+  const response = await fetch(drawio.url);
+  if (!response.ok) throw new Error(`${drawio.url}: ${response.status}`);
+  await mkdir("vendor", { recursive: true });
+  await writeFile(`${war}.part`, Buffer.from(await response.arrayBuffer()));
+  await cp(`${war}.part`, war);
+  await rm(`${war}.part`);
+}
+const sum = createHash("sha256").update(await readFile(war)).digest("hex");
+if (sum !== drawio.sha256) throw new Error(`${war} has sha256 ${sum}, drawio/pin.json says ${drawio.sha256}`);
+execFileSync("unzip", ["-q", war, "-d", "dist/drawio/app", "-x", "WEB-INF/*", "META-INF/*", "service-worker.js*", "workbox-*"]);
+for (const name of ["LICENSE", "NOTICE"]) await cp(`drawio/${name}`, `dist/drawio/${name}`);
+for (const path of ["index.html", "js/app.min.js"]) await access(`dist/drawio/app/${path}`);

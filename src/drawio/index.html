@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!-- Protocol version 1 outward, draw.io's embed protocol inward. draw.io
+         runs in the frame below, from this origin; nothing else is loaded. -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; frame-src 'self'; img-src 'self' data:"
+    />
+    <title>drawframe: draw.io</title>
+    <link rel="icon" href="data:," />
+    <style>
+      html, body { height: 100%; margin: 0; }
+      iframe { display: block; width: 100%; height: 100%; border: 0; }
+      .wait { display: grid; height: 100%; place-items: center; font: 14px system-ui, sans-serif; color: #666; }
+    </style>
+  </head>
+  <body>
+    <div class="wait" id="wait">Waiting for the diagram …</div>
+    <script type="module" src="./adapter.js"></script>
+  </body>
+</html>

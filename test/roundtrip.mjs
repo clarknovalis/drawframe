@@ -95,7 +95,7 @@ const SANDBOX = "allow-scripts allow-same-origin";
 
 // 1. An empty drawing, drawn into with mouse and keys as a person would.
 const ready = await open(SANDBOX, null).then(() => last("ready"));
-check("ready names versions and build", ready.versions?.includes(1) && /excalidraw/.test(ready.build), ready.build);
+check("ready names versions, build and kind", ready.versions?.includes(1) && /excalidraw/.test(ready.build) && ready.kind === "sketch", `${ready.build}, ${ready.kind}`);
 check("an empty drawing opens", (await last("loaded")).ok === true);
 
 await page.keyboard.press("r");
