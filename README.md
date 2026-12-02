@@ -106,10 +106,32 @@ page and draw.io itself. Any web server can hand it out. The page carries its
 own Content-Security-Policy (nothing but its own origin), and the build
 fails if Excalidraw's CDN address is still in it.
 
+## Without a host: one file on this machine
+
+    node bin/drawframe.mjs edit <file> [--editor <url>] [--no-open]
+
+`bin/drawframe.mjs` is a host for one file. It opens the editor in the
+browser, hands it the file and writes back every save; a file that is
+not there yet is made by the first one. The ending names the editor:
+`.excalidraw.svg` or `.drawio.svg`. The command ends when the editor is
+closed, or its tab: 0 then, 1 when the file could not be opened, 2 for a
+wrong call.
+
+The editor is the one at `--editor` or `DRAWFRAME_URL`, else `dist/`,
+which the command then serves itself on a port of its own:
+
+    export DRAWFRAME_URL=https://draw.example.org/
+    node bin/drawframe.mjs edit plan.drawio.svg
+
+The host page is at 127.0.0.1, under a path only that run knows, and
+`--no-open` prints its address instead of opening it. Theme and language
+are the browser's. Needs Node 20 and nothing from `node_modules`.
+
 ## Test
 
     node test/roundtrip.mjs [--keep <dir>]
     node test/drawio.mjs [--keep <dir>]
+    node test/edit.mjs [--keep <dir>]
 
 Needs `/usr/bin/chromium` (or `CHROMIUM=<path>`). Each serves `dist/` and
 a host page on two ports, draws with mouse and keys, saves, loads and
@@ -117,6 +139,8 @@ saves again, and compares the drawings. The draw.io test also opens
 broken files, leaves with and without unsaved work and fails a save.
 `--keep` leaves the files and a screenshot. `DRAWFRAME_URL=<address>`
 runs the draw.io test against a server of its own, such as `deploy/`'s.
+`test/edit.mjs` runs the command above: it draws, saves and reads the
+file from the disk, with either editor.
 
 ## Serving it
 

@@ -9,6 +9,7 @@ corepack pnpm install --frozen-lockfile
 corepack pnpm build
 node test/roundtrip.mjs
 node test/drawio.mjs
+node test/edit.mjs
 ssh "$host" 'mkdir -p /srv/drawframe/dist'
 rsync -a --delete dist/ "$host:/srv/drawframe/dist/"
 rsync -a deploy/docker-compose.yml deploy/Caddyfile "$host:/srv/drawframe/"
