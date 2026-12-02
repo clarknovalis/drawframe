@@ -64,32 +64,25 @@ const check = (what, ok, detail = "") => {
 const keep = process.argv.includes("--keep") ? process.argv[process.argv.indexOf("--keep") + 1] : null;
 const editor = await serve("dist", "index.html");
 const host = await serve("test", "host.html");
-const editorUrl = `${process.env.DRAWFRAME_URL ?? `http://127.0.0.1:${editor.port}/`}drawio/`;
+const editorUrl = `${process.env.DRAWFRAME_URL || `http://127.0.0.1:${editor.port}/`}drawio/`;
 
 const browser = await puppeteer.launch({
   executablePath: process.env.CHROMIUM ?? "/usr/bin/chromium",
   headless: true,
-  args: ["--no-proxy-server", "--no-sandbox", "--window-size=1400,900"],
+  // draw.io folds its shape sidebar away on a small screen, and headless
+  // Chromium reports one of 800 pixels. The flag reaches every renderer,
+  // also that of an editor on another site (DRAWFRAME_URL).
+  args: ["--no-proxy-server", "--no-sandbox", "--window-size=1400,900", "--screen-info={1920x1080}"],
 });
 const page = await browser.newPage();
 await page.setViewport({ width: 1400, height: 900 });
-// draw.io folds its shape sidebar away on a small screen, and headless
-// Chromium reports one of 800 pixels.
-await (await page.createCDPSession()).send("Emulation.setDeviceMetricsOverride", {
-  width: 1400,
-  height: 900,
-  deviceScaleFactor: 1,
-  mobile: false,
-  screenWidth: 1920,
-  screenHeight: 1080,
-});
 const errors = [];
 page.on("console", (message) => message.type() === "error" && errors.push(message.text()));
 page.on("pageerror", (error) => errors.push(String(error)));
 const outside = [];
 page.on("request", (request) => {
   const url = request.url();
-  if (!url.startsWith("http://127.0.0.1:") && !url.startsWith("data:") && !url.startsWith("blob:")) outside.push(url);
+  if (!url.startsWith("http://127.0.0.1:") && !url.startsWith(new URL(editorUrl).origin) && !url.startsWith("data:") && !url.startsWith("blob:")) outside.push(url);
 });
 
 await page.goto(`http://127.0.0.1:${host.port}/?editor=${encodeURIComponent(editorUrl)}`);
@@ -105,7 +98,12 @@ const open = async (svg, language = "en", theme = "light") => {
   await waitFor("ready");
   await page.evaluate((svg, language, theme) => window.say("load", { svg, theme, language }), svg, language, theme);
   await waitFor("loaded");
-  return last("loaded");
+  const loaded = await last("loaded");
+  // The focus travels from the host through this page into draw.io after
+  // `loaded`; on another site that crosses processes and takes a moment.
+  // Keys sent before it arrives are lost (as with Excalidraw, samu cab342a4).
+  if (loaded.ok) await drawio().waitForFunction(() => document.hasFocus(), { timeout: 5000 });
+  return loaded;
 };
 const save = async () => {
   const before = await count("save");
