@@ -1,13 +1,23 @@
 # drawframe
 
-Excalidraw as a static page that another page opens in a frame. The host
-hands it a drawing and gets a drawing back; the editor itself stores
-nothing, signs nobody in and speaks to no server but the one it was
-loaded from.
+Two drawing editors as static pages that another page opens in a frame:
+Excalidraw for a sketch, draw.io for a diagram. The host hands one a
+drawing and gets a drawing back; the editor itself stores nothing, signs
+nobody in and speaks to no server but the one it was loaded from. Both
+speak the same protocol, so a host learns only which address opens which
+kind.
 
-The drawing is an `.excalidraw.svg`: an SVG that any viewer shows as a
-picture and that carries its scene, so the editor can open it again. The
-fonts it uses are inside the file, the background is white.
+| Page | Editor | Kind | File |
+| --- | --- | --- | --- |
+| `/` | Excalidraw | `sketch` | `.excalidraw.svg` |
+| `/drawio/` | draw.io | `diagram` | `.drawio.svg` |
+
+Either file is an SVG that any viewer shows as a picture and that carries
+the drawing, so its editor can open it again. Light on a white
+background, whatever theme the editor shows. A sketch carries the fonts
+it uses; a diagram names Helvetica, which a viewer replaces with its sans
+serif, and puts its labels both as HTML (browsers) and as SVG text
+(librsvg, so Emacs).
 
 It knows nothing of the application that opens it. Whatever speaks the
 protocol below can be its host.
@@ -19,7 +29,7 @@ Every message is `{ frame: "draw", version: 1, type, … }`, sent with
 
 | From | Type | Carries | Means |
 | --- | --- | --- | --- |
-| editor | `ready` | `versions`, `build` | loaded, waits for `load` |
+| editor | `ready` | `versions`, `build`, `kind` | loaded, waits for `load` |
 | host | `load` | `svg` or `null`, `theme`, `language` | open this drawing, or an empty one |
 | editor | `loaded` | `ok`, `error` | the scene is on screen, or why not |
 | editor | `save` | `svg` | the user saved (button or Ctrl+S) |
@@ -28,7 +38,8 @@ Every message is `{ frame: "draw", version: 1, type, … }`, sent with
 | host | `close` | | the host wants it closed; the editor asks if there is unsaved work, then answers `close` |
 
 `theme` is `light` or `dark`, `language` is `en` or `de`. Neither changes
-the file.
+the file. `kind` is `sketch` or `diagram`: a host can check that the page
+it opened is the one it meant.
 
 What a host has to do:
 
@@ -47,28 +58,65 @@ What a host has to do:
 - Answer every `save` with `saved`. Until then the editor shows "saving".
 
 An SVG without a scene is answered with `loaded { ok: false }`. It is
-never opened as an empty drawing.
+never opened as an empty drawing. That holds for a diagram too: the
+draw.io page checks that the SVG carries draw.io's file and that every
+diagram in it can be read before draw.io sees it, because draw.io itself
+opens a file it cannot read as an empty diagram, without an error.
+
+## The draw.io page
+
+`/drawio/` is a small page that speaks the protocol above to the host and
+draw.io's own embed protocol (`embed=1&proto=json`) to draw.io, which
+runs in a frame inside it, from the same origin. It does what a host
+would otherwise do itself: draw.io's `save` carries only its XML, so the
+page asks for an export (`xmlsvg`, theme light, background white) and
+hands that on as `save`; it tells the host whether the user left with
+unsaved work; and it passes the focus on to the drawing area. When the
+user leaves with unsaved changes, draw.io asks itself ("Discard
+changes"), and the page answers `close { dirty: true }`.
+
+draw.io is not part of this repository. `drawio/pin.json` names a
+release (the asset `draw.war` of github.com/jgraph/drawio) and its
+sha256; the build fetches it once into `vendor/`, checks the sum and
+unpacks the static web app into `dist/drawio/app/`, without the servlets
+(sign-ins and services the embed mode does not use) and without the
+service worker. A new draw.io is a new version and sum in that file.
+About 130 MB on the server; one opening loads about 7 MB with gzip.
+
+draw.io runs under a policy as strict as the Excalidraw page's: nothing
+but its own origin, no `eval`. The page carries it in its head; for
+draw.io's own files the server sends it as a header (`deploy/Caddyfile`),
+and the test serves it the same way.
+
+On a narrow screen draw.io folds its shape sidebar away; the button at
+the left of its toolbar opens it.
 
 ## Build
 
     corepack pnpm install
     corepack pnpm build
 
+Needs `unzip`, and the network once to fetch draw.io.
+
 The result is `dist/`: `index.html`, scripts, a style sheet and
 Excalidraw's fonts with their licenses, which Excalidraw leaves out and
 `licenses/` supplies (see `licenses/README.md`). A font folder without a
-license fails the build. Any web server can hand it out. The page carries its
+license fails the build. Beside them, under `drawio/`, the draw.io
+page and draw.io itself. Any web server can hand it out. The page carries its
 own Content-Security-Policy (nothing but its own origin), and the build
 fails if Excalidraw's CDN address is still in it.
 
 ## Test
 
     node test/roundtrip.mjs [--keep <dir>]
+    node test/drawio.mjs [--keep <dir>]
 
-Needs `/usr/bin/chromium` (or `CHROMIUM=<path>`). It serves `dist/` and a
-host page on two ports, draws with mouse and keys, saves, loads and saves
-again, and compares the scenes element by element. `--keep` leaves the
-files and a screenshot.
+Needs `/usr/bin/chromium` (or `CHROMIUM=<path>`). Each serves `dist/` and
+a host page on two ports, draws with mouse and keys, saves, loads and
+saves again, and compares the drawings. The draw.io test also opens
+broken files, leaves with and without unsaved work and fails a save.
+`--keep` leaves the files and a screenshot. `DRAWFRAME_URL=<address>`
+runs the draw.io test against a server of its own, such as `deploy/`'s.
 
 ## Serving it
 
@@ -88,4 +136,7 @@ MIT, see [`LICENSE`](LICENSE).
 `dist/` is not only this repository's code. It contains
 [Excalidraw](https://github.com/excalidraw/excalidraw) and React, both
 MIT, with their notices kept in the scripts, and the fonts Excalidraw
-ships, each under its own licence as named there.
+ships, each under its own licence as named there. Under `drawio/` it
+contains [draw.io](https://github.com/jgraph/drawio), copyright JGraph
+Ltd, under the Apache License 2.0; `drawio/LICENSE` and `drawio/NOTICE`
+travel with it into `dist/drawio/`.

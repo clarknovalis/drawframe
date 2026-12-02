@@ -10,5 +10,9 @@
 	# The fonts change only with Excalidraw's version.
 	@fonts path /fonts/*
 	header @fonts Cache-Control "public, max-age=604800"
+	# draw.io under the policy the adapter page has in its own head: nothing
+	# but this origin. Keep in step with DRAWIO_CSP in test/drawio.mjs.
+	@drawio path /drawio/app/*
+	header @drawio Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; media-src 'self' data: blob:; frame-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'"
 	file_server
 }
